@@ -1,0 +1,39 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: dental
+      POSTGRES_PASSWORD: dental
+      POSTGRES_DB: dentalcrm
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dental -d dentalcrm"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: ./backend
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+asyncpg://dental:dental@db:5432/dentalcrm
+      DB_DSN: postgresql://dental:dental@db:5432/dentalcrm
+      JWT_SECRET: super-secret-change-me
+      SEED_ON_START: "true"
+    expose:
+      - "8000"
+    ports:
+      - "8000:8000" # exposed for Swagger at http://localhost:8000/docs
+
+  frontend:
+    build: ./frontend
+    depends_on:
+      - api
+    ports:
+      - "3000:80"
+
+volumes:
+  pgdata:
